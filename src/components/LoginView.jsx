@@ -89,7 +89,7 @@ export default function LoginView({ onLoginSuccess }) {
                     >
                       {teachers.map((t) => (
                         <option key={t.Teacher_ID} value={t.Teacher_ID}>
-                          {t.Teacher_Name} {t.Role === 'Admin' ? '(إدارة)' : ''}
+                          {t.Teacher_Name} {t.Role === 'Admin' ? '(إدارة)' : t.Role === 'Monitor' ? '(مراقب)' : ''}
                         </option>
                       ))}
                     </select>

@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import MonitorView from "./components/MonitorView";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Users,
   UserPlus,
@@ -10,21 +11,21 @@ import {
   ClipboardCheck,
   Loader2,
   AlertCircle,
-} from 'lucide-react';
-import { api } from './api';
-import { getPhaseMeta } from './constants';
-import LoginView from './components/LoginView';
-import EvaluationModal from './components/EvaluationModal';
-import StudentFormModal from './components/StudentFormModal';
-import StudentProfileView from './components/StudentProfileView';
-import AdminView from './components/AdminView';
+} from "lucide-react";
+import { api } from "./api";
+import { getPhaseMeta } from "./constants";
+import LoginView from "./components/LoginView";
+import EvaluationModal from "./components/EvaluationModal";
+import StudentFormModal from "./components/StudentFormModal";
+import StudentProfileView from "./components/StudentProfileView";
+import AdminView from "./components/AdminView";
 
-const SESSION_KEY = 'thanaa_kader_session_v1';
+const SESSION_KEY = "thanaa_kader_session_v1";
 
-function getInitials(name = '') {
+function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`;
-  return parts[0]?.slice(0, 2) || 'ط';
+  return parts[0]?.slice(0, 2) || "ط";
 }
 
 export default function App() {
@@ -39,40 +40,46 @@ export default function App() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState('students'); // students | admin
-  const [filter, setFilter] = useState('all'); // all | pending | done | alert
-  const [teacherFilter, setTeacherFilter] = useState('all');
-  const [search, setSearch] = useState('');
+  const [tab, setTab] = useState("students"); // students | admin
+  const [filter, setFilter] = useState("all"); // all | pending | done | alert
+  const [teacherFilter, setTeacherFilter] = useState("all");
+  const [search, setSearch] = useState("");
 
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [evalTarget, setEvalTarget] = useState(null);
   const [studentModal, setStudentModal] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const showToast = useCallback((msg, type = 'success') => {
+  const showToast = useCallback((msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const fetchAll = useCallback(async (authObj) => {
-    if (!authObj) return;
-    setLoading(true);
-    try {
-      const res = await api.getDashboardData({
-        teacherId: authObj.teacherId,
-        pin: authObj.pin,
-      });
-      setData(res);
-    } catch (err) {
-      showToast(err.message, 'error');
-      if (err.message.includes('الرمز السري') || err.message.includes('موقوف')) {
-        localStorage.removeItem(SESSION_KEY);
-        setSession(null);
+  const fetchAll = useCallback(
+    async (authObj) => {
+      if (!authObj) return;
+      setLoading(true);
+      try {
+        const res = await api.getDashboardData({
+          teacherId: authObj.teacherId,
+          pin: authObj.pin,
+        });
+        setData(res);
+      } catch (err) {
+        showToast(err.message, "error");
+        if (
+          err.message.includes("الرمز السري") ||
+          err.message.includes("موقوف")
+        ) {
+          localStorage.removeItem(SESSION_KEY);
+          setSession(null);
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
+    },
+    [showToast],
+  );
 
   useEffect(() => {
     if (!session) return;
@@ -88,8 +95,11 @@ export default function App() {
       })
       .catch((err) => {
         if (cancelled) return;
-        showToast(err.message, 'error');
-        if (err.message.includes('الرمز السري') || err.message.includes('موقوف')) {
+        showToast(err.message, "error");
+        if (
+          err.message.includes("الرمز السري") ||
+          err.message.includes("موقوف")
+        ) {
           localStorage.removeItem(SESSION_KEY);
           setSession(null);
         }
@@ -110,14 +120,18 @@ export default function App() {
     setSession(null);
     setData(null);
     setSelectedProfile(null);
-    setTab('students');
+    setTab("students");
   };
 
-  const auth = session ? { teacherId: session.teacherId, pin: session.pin } : null;
+  const auth = session
+    ? { teacherId: session.teacherId, pin: session.pin }
+    : null;
   const activePhase = Number(data?.settings?.Active_Phase) || 1;
   const phaseMeta = getPhaseMeta(activePhase);
-  const isAdmin = data?.user?.Role === 'Admin';
-  const canAddStudent = isAdmin || data?.settings?.Allow_Teacher_Add_Student;
+  const isAdmin = data?.user?.Role === "Admin";
+  const isMonitor = data?.user?.Role === "Monitor";
+  const canAddStudent =
+    !isMonitor && (isAdmin || data?.settings?.Allow_Teacher_Add_Student);
 
   const teacherMap = useMemo(() => {
     const map = {};
@@ -131,37 +145,48 @@ export default function App() {
     (student) => {
       const completedPhases = new Set();
       (data?.evaluations || []).forEach((e) => {
-        if (e.Student_ID === student.Student_ID) completedPhases.add(Number(e.Phase));
+        if (e.Student_ID === student.Student_ID)
+          completedPhases.add(Number(e.Phase));
       });
-      const course = (data?.courses || []).find((c) => c.Student_ID === student.Student_ID);
+      const course = (data?.courses || []).find(
+        (c) => c.Student_ID === student.Student_ID,
+      );
       if (course) completedPhases.add(6);
 
       if (activePhase <= 5) {
         const ev = (data?.evaluations || []).find(
-          (e) => e.Student_ID === student.Student_ID && Number(e.Phase) === activePhase
+          (e) =>
+            e.Student_ID === student.Student_ID &&
+            Number(e.Phase) === activePhase,
         );
         const hasAlert =
           ev &&
-          (ev.Needs_Admin_Action === 'نعم' ||
-            ev.Lesson_Commitment === 'منقطع' ||
-            ev.Quran_Continuity === 'منقطع');
-        return { done: Boolean(ev), hasAlert: Boolean(hasAlert), completedPhases, ev };
+          (ev.Needs_Admin_Action === "نعم" ||
+            ev.Lesson_Commitment === "منقطع" ||
+            ev.Quran_Continuity === "منقطع");
+        return {
+          done: Boolean(ev),
+          hasAlert: Boolean(hasAlert),
+          completedPhases,
+          ev,
+        };
       }
 
       return {
         done: Boolean(course),
-        hasAlert: course?.Attendance_Status === 'غياب',
+        hasAlert: course?.Attendance_Status === "غياب",
         completedPhases,
         course,
       };
     },
-    [data, activePhase]
+    [data, activePhase],
   );
 
   // القائمة بعد فلترة الأستاذ والبحث (لحساب عدّادات التبويبات بدقة)
   const baseStudents = useMemo(() => {
     return (data?.students || []).filter((s) => {
-      if (isAdmin && teacherFilter !== 'all' && s.Teacher_ID !== teacherFilter) return false;
+      if (isAdmin && teacherFilter !== "all" && s.Teacher_ID !== teacherFilter)
+        return false;
       if (search.trim() && !s.Full_Name.includes(search.trim())) return false;
       return true;
     });
@@ -183,22 +208,27 @@ export default function App() {
   const filteredStudents = useMemo(() => {
     return baseStudents.filter((s) => {
       const info = getStudentPhaseInfo(s);
-      if (filter === 'pending') return !info.done;
-      if (filter === 'done') return info.done;
-      if (filter === 'alert') return info.hasAlert;
+      if (filter === "pending") return !info.done;
+      if (filter === "done") return info.done;
+      if (filter === "alert") return info.hasAlert;
       return true;
     });
   }, [baseStudents, filter, getStudentPhaseInfo]);
 
-  const activeList = (data?.students || []).filter((s) => s.Status === 'نشط');
-  const evaluatedCount = activeList.filter((s) => getStudentPhaseInfo(s).done).length;
-  const progressPct = activeList.length ? Math.round((evaluatedCount / activeList.length) * 100) : 0;
+  const activeList = (data?.students || []).filter((s) => s.Status === "نشط");
+  const evaluatedCount = activeList.filter(
+    (s) => getStudentPhaseInfo(s).done,
+  ).length;
+  const progressPct = activeList.length
+    ? Math.round((evaluatedCount / activeList.length) * 100)
+    : 0;
 
   if (!session) {
     return <LoginView onLoginSuccess={handleLogin} />;
   }
 
-  const showHero = !selectedProfile && tab === 'students' && Boolean(data);
+  const showHero =
+    !isMonitor && !selectedProfile && tab === "students" && Boolean(data);
 
   return (
     <div className="min-h-dvh bg-[#F3F5F8]">
@@ -224,7 +254,7 @@ export default function App() {
                   alt="جامع الثناء"
                   className="w-full h-full object-contain"
                   onError={(e) => {
-                    e.currentTarget.parentElement.style.display = 'none';
+                    e.currentTarget.parentElement.style.display = "none";
                   }}
                 />
               </div>
@@ -233,7 +263,12 @@ export default function App() {
                   {data?.user?.Teacher_Name || session.user?.Teacher_Name}
                 </p>
                 <p className="text-[11px] text-white/75 truncate">
-                  {isAdmin ? 'الإدارة العامة للكادر' : 'أستاذ حلقة'} • جامع الثناء
+                  {isAdmin
+                    ? "الإدارة العامة للكادر"
+                    : isMonitor
+                      ? "مراقب المتابعة"
+                      : "أستاذ حلقة"}{" "}
+                  • جامع الثناء • جامع الثناء
                 </p>
               </div>
             </div>
@@ -244,7 +279,9 @@ export default function App() {
                 title="تحديث البيانات"
                 className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-white flex items-center justify-center transition"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#F5A623]' : ''}`} />
+                <RefreshCw
+                  className={`w-4 h-4 ${loading ? "animate-spin text-[#F5A623]" : ""}`}
+                />
               </button>
               <button
                 onClick={handleLogout}
@@ -273,7 +310,9 @@ export default function App() {
                 <div className="text-left shrink-0 tabular-nums">
                   <div className="text-2xl font-bold leading-none text-white">
                     {progressPct}
-                    <span className="text-sm font-medium text-[#F5A623] mr-0.5">%</span>
+                    <span className="text-sm font-medium text-[#F5A623] mr-0.5">
+                      %
+                    </span>
                   </div>
                   <p className="text-[11px] text-white/70 mt-1">
                     {evaluatedCount} من {activeList.length}
@@ -300,21 +339,29 @@ export default function App() {
             <Loader2 className="w-7 h-7 animate-spin text-[#004691]" />
             <span>جارٍ مزامنة بيانات الطلاب...</span>
           </div>
+        ) : isMonitor ? (
+          <MonitorView
+            settings={data.settings}
+            monitorStats={data.monitorStats || []}
+          />
         ) : selectedProfile ? (
           <StudentProfileView
             student={
-              data.students.find((s) => s.Student_ID === selectedProfile.Student_ID) ||
-              selectedProfile
+              data.students.find(
+                (s) => s.Student_ID === selectedProfile.Student_ID,
+              ) || selectedProfile
             }
-            teacherName={teacherMap[selectedProfile.Teacher_ID] || '—'}
+            teacherName={teacherMap[selectedProfile.Teacher_ID] || "—"}
             evaluations={data.evaluations || []}
-            course={(data.courses || []).find((c) => c.Student_ID === selectedProfile.Student_ID)}
+            course={(data.courses || []).find(
+              (c) => c.Student_ID === selectedProfile.Student_ID,
+            )}
             activePhase={activePhase}
             onBack={() => setSelectedProfile(null)}
             onEditStudent={(s) => setStudentModal({ student: s })}
             onEvaluate={(s, p) => setEvalTarget({ student: s, phase: p })}
           />
-        ) : tab === 'admin' && isAdmin ? (
+        ) : tab === "admin" && isAdmin ? (
           <AdminView
             settings={data.settings}
             teachers={data.teachers}
@@ -324,11 +371,11 @@ export default function App() {
             onUpdateSettings={async (payload) => {
               await api.updateSettings(auth, payload);
               await fetchAll(session);
-              showToast('تم تحديث إعدادات المنصة');
+              showToast("تم تحديث إعدادات المنصة");
             }}
             onOpenStudent={(s) => {
               setSelectedProfile(s);
-              setTab('students');
+              setTab("students");
             }}
           />
         ) : (
@@ -353,7 +400,7 @@ export default function App() {
                 >
                   <option value="all">كل الأساتذة</option>
                   {(data?.teachers || [])
-                    .filter((t) => t.Role === 'Teacher')
+                    .filter((t) => t.Role === "Teacher")
                     .map((t) => (
                       <option key={t.Teacher_ID} value={t.Teacher_ID}>
                         {t.Teacher_Name}
@@ -366,10 +413,10 @@ export default function App() {
             {/* Underline Filter Tabs (No Floating Pills) */}
             <div className="flex items-center gap-5 border-b border-slate-200 overflow-x-auto no-scrollbar px-1">
               {[
-                ['all', 'الكل', filterCounts.all],
-                ['pending', 'بانتظار التقييم', filterCounts.pending],
-                ['done', 'تم التقييم', filterCounts.done],
-                ['alert', 'تنبيهات', filterCounts.alert],
+                ["all", "الكل", filterCounts.all],
+                ["pending", "بانتظار التقييم", filterCounts.pending],
+                ["done", "تم التقييم", filterCounts.done],
+                ["alert", "تنبيهات", filterCounts.alert],
               ].map(([k, label, count]) => {
                 const active = filter === k;
                 return (
@@ -377,17 +424,19 @@ export default function App() {
                     key={k}
                     onClick={() => setFilter(k)}
                     className={`relative pb-2.5 pt-1 text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${
-                      active ? 'text-[#004691]' : 'text-slate-500 hover:text-slate-800'
+                      active
+                        ? "text-[#004691]"
+                        : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
                     <span>{label}</span>
                     <span
                       className={`text-[11px] tabular-nums ${
                         active
-                          ? 'text-[#004691] font-bold'
-                          : k === 'alert' && count > 0
-                          ? 'text-red-600 font-bold'
-                          : 'text-slate-400'
+                          ? "text-[#004691] font-bold"
+                          : k === "alert" && count > 0
+                            ? "text-red-600 font-bold"
+                            : "text-slate-400"
                       }`}
                     >
                       {count}
@@ -422,10 +471,10 @@ export default function App() {
                         <div
                           className={`w-11 h-11 rounded-xl flex items-center justify-center text-sm font-bold tracking-tight ${
                             info.hasAlert
-                              ? 'bg-red-50 text-red-700'
+                              ? "bg-red-50 text-red-700"
                               : info.done
-                              ? 'bg-[#004691] text-white'
-                              : 'bg-slate-100 text-slate-700'
+                                ? "bg-[#004691] text-white"
+                                : "bg-slate-100 text-slate-700"
                           }`}
                         >
                           {getInitials(student.Full_Name)}
@@ -433,17 +482,17 @@ export default function App() {
                         <span
                           title={
                             info.hasAlert
-                              ? 'تنبيه متابعة'
+                              ? "تنبيه متابعة"
                               : info.done
-                              ? 'تم التقييم'
-                              : 'بانتظار التقييم'
+                                ? "تم التقييم"
+                                : "بانتظار التقييم"
                           }
                           className={`absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
                             info.hasAlert
-                              ? 'bg-red-600'
+                              ? "bg-red-600"
                               : info.done
-                              ? 'bg-[#F5A623]'
-                              : 'bg-slate-300'
+                                ? "bg-[#F5A623]"
+                                : "bg-slate-300"
                           }`}
                         />
                       </div>
@@ -461,9 +510,15 @@ export default function App() {
 
                         <p className="text-xs text-slate-500 mt-0.5 truncate">
                           {student.Academic_Level}
-                          {isAdmin ? ` · ${teacherMap[student.Teacher_ID] || ''}` : ''}
-                          {' · '}
-                          <span className={lowJuz ? 'text-amber-700 font-semibold' : ''}>
+                          {isAdmin
+                            ? ` · ${teacherMap[student.Teacher_ID] || ""}`
+                            : ""}
+                          {" · "}
+                          <span
+                            className={
+                              lowJuz ? "text-amber-700 font-semibold" : ""
+                            }
+                          >
                             {student.Initial_Juz_Count} أجزاء
                           </span>
                         </p>
@@ -482,11 +537,11 @@ export default function App() {
                                 className={`h-1 flex-1 rounded-full transition-colors ${
                                   isDone
                                     ? p === 6
-                                      ? 'bg-[#F5A623]'
-                                      : 'bg-[#004691]'
+                                      ? "bg-[#F5A623]"
+                                      : "bg-[#004691]"
                                     : isCurrent
-                                    ? 'bg-[#004691]/30'
-                                    : 'bg-slate-200'
+                                      ? "bg-[#004691]/30"
+                                      : "bg-slate-200"
                                 }`}
                               />
                             );
@@ -504,12 +559,14 @@ export default function App() {
                           }}
                           className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97] ${
                             info.done
-                              ? 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
-                              : 'bg-[#004691] text-white hover:bg-[#003570]'
+                              ? "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
+                              : "bg-[#004691] text-white hover:bg-[#003570]"
                           }`}
                         >
                           <ClipboardCheck className="w-3.5 h-3.5" />
-                          <span>{info.done ? 'تعديل' : `تقييم م${activePhase}`}</span>
+                          <span>
+                            {info.done ? "تعديل" : `تقييم م${activePhase}`}
+                          </span>
                         </button>
                         <ChevronLeft className="w-4 h-4 text-slate-300" />
                       </div>
@@ -523,16 +580,18 @@ export default function App() {
       </main>
 
       {/* Bottom Navigation Bar with Top Indicator */}
-      {!selectedProfile && data && (
+      {!selectedProfile && !isMonitor && data && (
         <nav className="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200">
           <div className="max-w-lg mx-auto h-16 px-4 flex items-center justify-around">
             <button
-              onClick={() => setTab('students')}
+              onClick={() => setTab("students")}
               className={`relative h-full flex flex-col items-center justify-center gap-1 text-xs font-semibold px-5 transition ${
-                tab === 'students' ? 'text-[#004691]' : 'text-slate-400 hover:text-slate-600'
+                tab === "students"
+                  ? "text-[#004691]"
+                  : "text-slate-400 hover:text-slate-600"
               }`}
             >
-              {tab === 'students' && (
+              {tab === "students" && (
                 <span className="absolute top-0 inset-x-4 h-0.5 bg-[#004691] rounded-b-full" />
               )}
               <Users className="w-5 h-5" />
@@ -551,12 +610,14 @@ export default function App() {
 
             {isAdmin && (
               <button
-                onClick={() => setTab('admin')}
+                onClick={() => setTab("admin")}
                 className={`relative h-full flex flex-col items-center justify-center gap-1 text-xs font-semibold px-5 transition ${
-                  tab === 'admin' ? 'text-[#004691]' : 'text-slate-400 hover:text-slate-600'
+                  tab === "admin"
+                    ? "text-[#004691]"
+                    : "text-slate-400 hover:text-slate-600"
                 }`}
               >
-                {tab === 'admin' && (
+                {tab === "admin" && (
                   <span className="absolute top-0 inset-x-4 h-0.5 bg-[#004691] rounded-b-full" />
                 )}
                 <Shield className="w-5 h-5" />
@@ -573,17 +634,19 @@ export default function App() {
           student={evalTarget.student}
           initialPhase={evalTarget.phase}
           evaluations={data?.evaluations || []}
-          course={(data?.courses || []).find((c) => c.Student_ID === evalTarget.student.Student_ID)}
+          course={(data?.courses || []).find(
+            (c) => c.Student_ID === evalTarget.student.Student_ID,
+          )}
           onClose={() => setEvalTarget(null)}
           onSaveEval={async (payload) => {
             await api.upsertEvaluation(auth, payload);
             await fetchAll(session);
-            showToast('تم حفظ التقييم الدوري بنجاح');
+            showToast("تم حفظ التقييم الدوري بنجاح");
           }}
           onSaveCourse={async (payload) => {
             await api.upsertCourse(auth, payload);
             await fetchAll(session);
-            showToast('تم حفظ تقييم دورة المشرفين بنجاح');
+            showToast("تم حفظ تقييم دورة المشرفين بنجاح");
           }}
         />
       )}
@@ -597,7 +660,11 @@ export default function App() {
           onSave={async (payload) => {
             await api.upsertStudent(auth, payload);
             await fetchAll(session);
-            showToast(studentModal.student ? 'تم تحديث بيانات الطالب' : 'تمت إضافة الطالب بنجاح');
+            showToast(
+              studentModal.student
+                ? "تم تحديث بيانات الطالب"
+                : "تمت إضافة الطالب بنجاح",
+            );
           }}
         />
       )}
@@ -606,9 +673,9 @@ export default function App() {
       {toast && (
         <div
           className={`no-print fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-md border ${
-            toast.type === 'error'
-              ? 'bg-red-700 text-white border-red-800'
-              : 'bg-slate-900 text-white border-slate-800'
+            toast.type === "error"
+              ? "bg-red-700 text-white border-red-800"
+              : "bg-slate-900 text-white border-slate-800"
           }`}
         >
           {toast.msg}
